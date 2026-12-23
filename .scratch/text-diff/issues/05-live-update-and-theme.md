@@ -4,9 +4,9 @@
 
 **Blocked by:** 01: Establish the desktop Comparison
 
-Status: ready-for-agent
+Status: resolved
 
-- [ ] After typing stops, the Diff refreshes following a short delay rather than recalculating on every keystroke.
-- [ ] Pasted text is reflected in the Diff immediately, without waiting for the typing delay.
-- [ ] The app follows the operating system's light or dark theme.
-- [ ] User-facing behavior is verified through the rendered Comparison flow and desktop appearance settings.
+- [x] After typing stops, the Diff refreshes following a short delay rather than recalculating on every keystroke.
+- [x] Pasted text is reflected in the Diff immediately, without waiting for the typing delay.
+- [x] The app follows the operating system's light or dark theme.
+- [x] User-facing behavior is verified through the rendered Comparison flow and desktop appearance settings.

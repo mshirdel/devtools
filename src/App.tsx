@@ -1,5 +1,5 @@
 import { diffLines } from 'diff';
-import { useMemo, useState } from 'react';
+import { type ClipboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 type DiffRow = {
   left: string;
@@ -51,8 +51,49 @@ function describeLineEndings(input: string): string {
 function App() {
   const [leftInput, setLeftInput] = useState('');
   const [rightInput, setRightInput] = useState('');
-  const rows = useMemo(() => rowsForDiff(leftInput, rightInput), [leftInput, rightInput]);
-  const lineEndingsDiffer = lineEndingSignature(leftInput) !== lineEndingSignature(rightInput);
+  const [comparison, setComparison] = useState({ left: '', right: '' });
+  const comparisonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rows = useMemo(() => rowsForDiff(comparison.left, comparison.right), [comparison]);
+  const lineEndingsDiffer =
+    lineEndingSignature(comparison.left) !== lineEndingSignature(comparison.right);
+
+  useEffect(
+    () => () => {
+      if (comparisonTimer.current !== null) clearTimeout(comparisonTimer.current);
+    },
+    [],
+  );
+
+  function updateInput(side: 'left' | 'right', value: string, immediate = false) {
+    const next = {
+      left: side === 'left' ? value : leftInput,
+      right: side === 'right' ? value : rightInput,
+    };
+    (side === 'left' ? setLeftInput : setRightInput)(value);
+
+    if (comparisonTimer.current !== null) {
+      clearTimeout(comparisonTimer.current);
+      comparisonTimer.current = null;
+    }
+
+    if (immediate) {
+      setComparison(next);
+      return;
+    }
+
+    comparisonTimer.current = setTimeout(() => setComparison(next), 300);
+  }
+
+  function pasteIntoInput(event: ClipboardEvent<HTMLTextAreaElement>, side: 'left' | 'right') {
+    const pastedText = event.clipboardData.getData('text');
+    if (pastedText.length === 0) return;
+
+    event.preventDefault();
+    const input = side === 'left' ? leftInput : rightInput;
+    const { selectionStart, selectionEnd } = event.currentTarget;
+    const nextInput = input.slice(0, selectionStart) + pastedText + input.slice(selectionEnd);
+    updateInput(side, nextInput, true);
+  }
 
   return (
     <main className="app-shell">
@@ -72,7 +113,8 @@ function App() {
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            onChange={(event) => setLeftInput(event.target.value)}
+            onChange={(event) => updateInput('left', event.target.value)}
+            onPaste={(event) => pasteIntoInput(event, 'left')}
             placeholder="Paste or type text here…"
             spellCheck={false}
             value={leftInput}
@@ -85,7 +127,8 @@ function App() {
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            onChange={(event) => setRightInput(event.target.value)}
+            onChange={(event) => updateInput('right', event.target.value)}
+            onPaste={(event) => pasteIntoInput(event, 'right')}
             placeholder="Paste or type text here…"
             spellCheck={false}
             value={rightInput}
@@ -99,21 +142,21 @@ function App() {
             <p className="eyebrow">RESULT</p>
             <h2>Diff</h2>
           </div>
-          {leftInput.length > 0 && rightInput.length > 0 && leftInput !== rightInput && (
+          {comparison.left.length > 0 && comparison.right.length > 0 && comparison.left !== comparison.right && (
             <span className="change-count">{rows.length} lines shown</span>
           )}
         </div>
 
-        {leftInput.length === 0 || rightInput.length === 0 ? (
+        {comparison.left.length === 0 || comparison.right.length === 0 ? (
           <p className="empty-state">Paste or type text in both panes to compare.</p>
-        ) : leftInput === rightInput ? (
+        ) : comparison.left === comparison.right ? (
           <p className="empty-state success-state">No differences</p>
         ) : (
           <>
             {lineEndingsDiffer && (
               <p className="line-ending-note">
-                Line endings differ: Left has {describeLineEndings(leftInput)}; Right has{' '}
-                {describeLineEndings(rightInput)}.
+                Line endings differ: Left has {describeLineEndings(comparison.left)}; Right has{' '}
+                {describeLineEndings(comparison.right)}.
               </p>
             )}
             <div className="diff-columns">

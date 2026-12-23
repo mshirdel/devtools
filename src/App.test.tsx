@@ -32,4 +32,16 @@ describe('Comparison', () => {
 
     expect(screen.getByText('No differences')).toBeVisible();
   });
+
+  it('shows when only the final line ending differs', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'a');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'a{enter}');
+
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent(
+      'Line endings differ between Inputs.',
+    );
+  });
 });

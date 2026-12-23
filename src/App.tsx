@@ -26,10 +26,15 @@ function rowsForDiff(leftInput: string, rightInput: string): DiffRow[] {
   return rows;
 }
 
+function lineEndingSignature(input: string): string {
+  return Array.from(input.matchAll(/\r\n|\r|\n/g), ([lineEnding]) => lineEnding).join('|');
+}
+
 function App() {
   const [leftInput, setLeftInput] = useState('');
   const [rightInput, setRightInput] = useState('');
   const rows = useMemo(() => rowsForDiff(leftInput, rightInput), [leftInput, rightInput]);
+  const lineEndingsDiffer = lineEndingSignature(leftInput) !== lineEndingSignature(rightInput);
 
   return (
     <main className="app-shell">
@@ -86,16 +91,21 @@ function App() {
         ) : leftInput === rightInput ? (
           <p className="empty-state success-state">No differences</p>
         ) : (
-          <div className="diff-columns">
-            <div className="diff-column">
-              <h3>Left</h3>
-              <pre>{rows.map((row) => row.left).join('\n')}</pre>
+          <>
+            {lineEndingsDiffer && (
+              <p className="line-ending-note">Line endings differ between Inputs.</p>
+            )}
+            <div className="diff-columns">
+              <div className="diff-column">
+                <h3>Left</h3>
+                <pre>{rows.map((row) => row.left).join('\n')}</pre>
+              </div>
+              <div className="diff-column">
+                <h3>Right</h3>
+                <pre>{rows.map((row) => row.right).join('\n')}</pre>
+              </div>
             </div>
-            <div className="diff-column">
-              <h3>Right</h3>
-              <pre>{rows.map((row) => row.right).join('\n')}</pre>
-            </div>
-          </div>
+          </>
         )}
       </section>
     </main>

@@ -146,6 +146,15 @@ h2 {
   font-weight: 650;
 }
 
+.line-ending-note {
+  margin: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid #e8ebf0;
+  color: #805d14;
+  background: #fff8e6;
+  font-size: 12px;
+}
+
 .diff-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

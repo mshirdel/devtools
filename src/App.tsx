@@ -26,12 +26,16 @@ function rowsForDiff(leftInput: string, rightInput: string): DiffRow[] {
   return rows;
 }
 
+function lineEndingTokens(input: string): string[] {
+  return Array.from(input.matchAll(/\r\n|\r|\n/g), ([lineEnding]) => lineEnding);
+}
+
 function lineEndingSignature(input: string): string {
-  return Array.from(input.matchAll(/\r\n|\r|\n/g), ([lineEnding]) => lineEnding).join('|');
+  return lineEndingTokens(input).join('|');
 }
 
 function describeLineEndings(input: string): string {
-  const lineEndings = Array.from(input.matchAll(/\r\n|\r|\n/g), ([lineEnding]) => lineEnding);
+  const lineEndings = lineEndingTokens(input);
   if (lineEndings.length === 0) {
     return 'none';
   }

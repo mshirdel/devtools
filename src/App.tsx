@@ -1,4 +1,4 @@
-import { createTwoFilesPatch, diffLines, diffWordsWithSpace } from 'diff';
+import { createTwoFilesPatch, diffChars, diffLines } from 'diff';
 import { type ClipboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import hljs from 'highlight.js/lib/core';
 import c from 'highlight.js/lib/languages/c';
@@ -49,6 +49,7 @@ for (const [name, grammar] of Object.entries({
   sql,
   typescript,
   xml,
+  html: xml,
   yaml,
 })) {
   hljs.registerLanguage(name, grammar);
@@ -70,6 +71,7 @@ function InputPane({
   onFormatChange: (format: Format) => void;
 }) {
   const previewRef = useRef<HTMLPreElement>(null);
+  const lineNumbersRef = useRef<HTMLDivElement>(null);
   const result = useMemo(() => {
     if (format === 'plaintext' || value.length === 0) {
       return { html: undefined, invalid: false };
@@ -109,7 +111,7 @@ function InputPane({
         </div>
       </div>
       <div className="input-editor">
-        <div aria-label={`${side} input line numbers`} className="input-line-numbers">
+        <div aria-label={`${side} input line numbers`} className="input-line-numbers" ref={lineNumbersRef}>
           {value.split('\n').map((_, index) => <span key={index}>{index + 1}</span>)}
         </div>
         <pre ref={previewRef} aria-label={`${side} input syntax`} className="syntax-preview">
@@ -131,6 +133,9 @@ function InputPane({
             if (previewRef.current) {
               previewRef.current.scrollTop = event.currentTarget.scrollTop;
               previewRef.current.scrollLeft = event.currentTarget.scrollLeft;
+            }
+            if (lineNumbersRef.current) {
+              lineNumbersRef.current.scrollTop = event.currentTarget.scrollTop;
             }
           }}
           placeholder="Paste or type text here…"
@@ -161,8 +166,11 @@ function pairChangedLines(removed: string[], added: string[]): DiffRow[] {
   for (let index = 0; index < count; index += 1) {
     const left = removed[index];
     const right = added[index];
-    const hasSharedText = diffWordsWithSpace(left, right).some((part) => !part.added && !part.removed && part.value.trim().length > 0);
-    if (hasSharedText) rows.push({ left, right, change: 'changed' });
+    const sharedCharacters = diffChars(left, right)
+      .filter((part) => !part.added && !part.removed)
+      .reduce((length, part) => length + part.value.trim().length, 0);
+    const hasSharedText = sharedCharacters >= Math.max(left.trim().length, right.trim().length) * 0.6;
+    if (hasSharedText && sharedCharacters > 0) rows.push({ left, right, change: 'changed' });
     else {
       rows.push({ left, right: '', change: 'removed' });
       rows.push({ left: '', right, change: 'added' });
@@ -214,7 +222,7 @@ function describeLineEndings(input: string): string {
 }
 
 function ChangedText({ left, right, side }: { left: string; right: string; side: 'left' | 'right' }) {
-  const parts = diffWordsWithSpace(left, right);
+  const parts = diffChars(left, right);
   return <>{parts.map((part, index) => {
     const changed = side === 'left' ? part.removed : part.added;
     if (part.added || part.removed) return changed ? <mark className="diff-character-change" key={index}>{part.value}</mark> : null;

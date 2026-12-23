@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 describe('Comparison', () => {
@@ -95,5 +95,59 @@ describe('Comparison', () => {
 
     expect(screen.getAllByText('move me').map((line) => line.closest('.diff-line')?.className)).toContain('diff-line diff-line-removed');
     expect(screen.getAllByText('move me').map((line) => line.closest('.diff-line')?.className)).toContain('diff-line diff-line-added');
+  });
+
+  it('copies the Comparison as unified diff text', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'before');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'after');
+    await user.click(screen.getByRole('button', { name: 'Copy diff' }));
+
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('--- left'));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('-before'));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('+after'));
+  });
+
+  it('swaps and clears both Inputs with their toolbar actions', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const left = screen.getByRole('textbox', { name: 'Left input' });
+    const right = screen.getByRole('textbox', { name: 'Right input' });
+    await user.type(left, 'left value');
+    await user.type(right, 'right value');
+    await user.click(screen.getByRole('button', { name: 'Swap inputs' }));
+
+    expect(left).toHaveValue('right value');
+    expect(right).toHaveValue('left value');
+    await user.click(screen.getByRole('button', { name: 'Clear both' }));
+    expect(left).toHaveValue('');
+    expect(right).toHaveValue('');
+    expect(screen.getByText('Paste or type text in both panes to compare.')).toBeVisible();
+  });
+
+  it('supports keyboard shortcuts for swap, clear, and copy', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(<App />);
+
+    const left = screen.getByRole('textbox', { name: 'Left input' });
+    const right = screen.getByRole('textbox', { name: 'Right input' });
+    await user.type(left, 'left value');
+    await user.type(right, 'right value');
+    await user.keyboard('{Control>}{Shift>}x{/Shift}{/Control}');
+    expect(left).toHaveValue('right value');
+    expect(right).toHaveValue('left value');
+
+    await user.keyboard('{Control>}{Shift>}c{/Shift}{/Control}');
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('--- left'));
+    await user.keyboard('{Control>}{Shift>}{Backspace}{/Shift}{/Control}');
+    expect(left).toHaveValue('');
+    expect(right).toHaveValue('');
   });
 });

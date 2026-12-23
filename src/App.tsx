@@ -1,4 +1,4 @@
-import { diffLines, diffWordsWithSpace } from 'diff';
+import { createTwoFilesPatch, diffLines, diffWordsWithSpace } from 'diff';
 import { useMemo, useRef, useState } from 'react';
 
 type LineChange = 'same' | 'added' | 'removed' | 'changed';
@@ -78,6 +78,7 @@ function ChangedText({ left, right, side }: { left: string; right: string; side:
 function App() {
   const [leftInput, setLeftInput] = useState('');
   const [rightInput, setRightInput] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
   const rows = useMemo(() => rowsForDiff(leftInput, rightInput), [leftInput, rightInput]);
   const lineEndingsDiffer = lineEndingSignature(leftInput) !== lineEndingSignature(rightInput);
   const leftDiffRef = useRef<HTMLDivElement>(null);
@@ -90,12 +91,44 @@ function App() {
     if (other) { other.scrollTop = event.currentTarget.scrollTop; other.scrollLeft = event.currentTarget.scrollLeft; }
     requestAnimationFrame(() => { syncingScroll.current = false; });
   };
+  const swapInputs = () => {
+    setLeftInput(rightInput);
+    setRightInput(leftInput);
+  };
+  const clearInputs = () => {
+    setLeftInput('');
+    setRightInput('');
+    setCopyStatus('');
+  };
+  const copyDiff = async () => {
+    const unifiedDiff = createTwoFilesPatch('left', 'right', leftInput, rightInput);
+    try {
+      await navigator.clipboard.writeText(unifiedDiff);
+      setCopyStatus('Diff copied');
+    } catch {
+      setCopyStatus('Could not copy diff');
+    }
+  };
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === 'x') swapInputs();
+    else if (key === 'backspace') clearInputs();
+    else if (key === 'c') void copyDiff();
+    else return;
+    event.preventDefault();
+  };
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" onKeyDown={handleKeyDown}>
       <header className="app-header">
         <div><p className="eyebrow">DEVTOOLS / TEXT</p><h1>Compare text</h1></div>
-        <p className="header-note">A private, on-device comparison</p>
+        <div className="header-actions">
+          <button onClick={swapInputs} title="Swap inputs (Ctrl/⌘+Shift+X)" type="button">Swap inputs</button>
+          <button onClick={clearInputs} title="Clear both (Ctrl/⌘+Shift+Backspace)" type="button">Clear both</button>
+          <button onClick={() => void copyDiff()} title="Copy diff (Ctrl/⌘+Shift+C)" type="button">Copy diff</button>
+          <p className="header-note">A private, on-device comparison</p>
+        </div>
       </header>
 
       <section className="input-grid" aria-label="Comparison inputs">
@@ -137,6 +170,7 @@ function App() {
           </div>
         </>}
       </section>
+      {copyStatus && <p aria-live="polite" className="action-status" role="status">{copyStatus}</p>}
     </main>
   );
 }

@@ -30,6 +30,20 @@ function lineEndingSignature(input: string): string {
   return Array.from(input.matchAll(/\r\n|\r|\n/g), ([lineEnding]) => lineEnding).join('|');
 }
 
+function describeLineEndings(input: string): string {
+  const lineEndings = Array.from(input.matchAll(/\r\n|\r|\n/g), ([lineEnding]) => lineEnding);
+  if (lineEndings.length === 0) {
+    return 'none';
+  }
+
+  return lineEndings
+    .map((lineEnding, index) => {
+      const name = lineEnding === '\r\n' ? 'CRLF' : lineEnding === '\r' ? 'CR' : 'LF';
+      return `line ${index + 1} ${name}`;
+    })
+    .join(', ');
+}
+
 function App() {
   const [leftInput, setLeftInput] = useState('');
   const [rightInput, setRightInput] = useState('');
@@ -93,7 +107,10 @@ function App() {
         ) : (
           <>
             {lineEndingsDiffer && (
-              <p className="line-ending-note">Line endings differ between Inputs.</p>
+              <p className="line-ending-note">
+                Line endings differ: Left has {describeLineEndings(leftInput)}; Right has{' '}
+                {describeLineEndings(rightInput)}.
+              </p>
             )}
             <div className="diff-columns">
               <div className="diff-column">

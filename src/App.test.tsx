@@ -41,7 +41,7 @@ describe('Comparison', () => {
     await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'a{enter}');
 
     expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent(
-      'Line endings differ between Inputs.',
+      'Line endings differ: Left has none; Right has line 1 LF.',
     );
   });
 });

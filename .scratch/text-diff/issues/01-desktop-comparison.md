@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+Status: ready-for-agent
 
 - [ ] The app is built with Tauri 2, Rust, and React and can be launched on macOS, Linux, and Windows.
 - [ ] The main view places two editable, pasteable Input panes side by side and the Diff beneath them.

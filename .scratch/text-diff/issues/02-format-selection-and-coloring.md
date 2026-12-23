@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Establish the desktop Comparison
 
-**Status:** ready-for-agent
+Status: ready-for-agent
 
 - [ ] Each Input has an independent Format selector.
 - [ ] Both selectors default to Plain text.

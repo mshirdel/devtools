@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Establish the desktop Comparison
 
-**Status:** ready-for-agent
+Status: ready-for-agent
 
 - [ ] After typing stops, the Diff refreshes following a short delay rather than recalculating on every keystroke.
 - [ ] Pasted text is reflected in the Diff immediately, without waiting for the typing delay.

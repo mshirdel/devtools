@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Establish the desktop Comparison
 
-**Status:** ready-for-agent
+Status: ready-for-agent
 
 - [ ] The Diff shows both sides next to each other and keeps unchanged lines visible.
 - [ ] Added, removed, and changed lines are highlighted; specific changed characters are highlighted within changed lines.

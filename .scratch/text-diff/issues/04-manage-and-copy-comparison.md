@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Establish the desktop Comparison; 03: Inspect exact textual differences
 
-**Status:** ready-for-agent
+Status: ready-for-agent
 
 - [ ] Swap inputs exchanges the left and right Inputs and their selected Formats.
 - [ ] Clear both removes the contents of both Inputs and returns the Diff to its empty prompt state.

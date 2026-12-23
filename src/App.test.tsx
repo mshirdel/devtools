@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from './App';
@@ -43,5 +43,78 @@ describe('Comparison', () => {
     expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent(
       'Line endings differ: Left has none; Right has line 1 LF.',
     );
+  });
+
+  it('lets each Input use its own Format for syntax coloring without changing the Diff', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const leftFormat = screen.getByRole('combobox', { name: 'Left format' });
+    const rightFormat = screen.getByRole('combobox', { name: 'Right format' });
+    expect(leftFormat).toHaveValue('plaintext');
+    expect(rightFormat).toHaveValue('plaintext');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Plain text',
+      'JSON',
+      'YAML',
+      'Markdown',
+      'JavaScript/TypeScript',
+      'Rust',
+      'Python',
+      'Go',
+      'Java',
+      'C',
+      'C++',
+      'SQL',
+      'HTML',
+      'CSS',
+      'Plain text',
+      'JSON',
+      'YAML',
+      'Markdown',
+      'JavaScript/TypeScript',
+      'Rust',
+      'Python',
+      'Go',
+      'Java',
+      'C',
+      'C++',
+      'SQL',
+      'HTML',
+      'CSS',
+    ]);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), {
+      target: { value: '{"name":"Ada"}' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Right input' }), {
+      target: { value: '{"name":"Grace"}' },
+    });
+    await user.selectOptions(leftFormat, 'json');
+    await user.selectOptions(rightFormat, 'yaml');
+
+    expect(leftFormat).toHaveValue('json');
+    expect(rightFormat).toHaveValue('yaml');
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Ada');
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Grace');
+    expect(screen.getByLabelText('Left input syntax')).toContainHTML('class="hljs');
+  });
+
+  it('keeps invalid JSON comparable and uses plain text coloring', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), {
+      target: { value: '{"name":}' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Right input' }), {
+      target: { value: '{"name":"Ada"}' },
+    });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Left format' }), 'json');
+
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('{"name":}');
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Ada');
+    expect(screen.getByText('Invalid JSON; showing plain text.')).toBeVisible();
+    expect(screen.getByLabelText('Left input syntax')).not.toContainHTML('class="hljs');
   });
 });

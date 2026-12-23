@@ -4,9 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 describe('Comparison', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+  afterEach(() => vi.useRealTimers());
 
   it('prompts for both Inputs before showing a Diff', () => {
     render(<App />);
@@ -50,22 +48,146 @@ describe('Comparison', () => {
       .toBeVisible();
   });
 
+  it('marks added and removed lines and precise character edits', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'keep{enter}color=blue{enter}remove');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'keep{enter}color=green{enter}add');
+
+    await waitFor(() => expect(screen.getAllByText('−').length).toBeGreaterThan(0));
+    expect(screen.getAllByText('+').length).toBeGreaterThan(0);
+    expect(screen.getByText('blue')).toHaveClass('diff-character-change');
+    expect(screen.getByText('green')).toHaveClass('diff-character-change');
+    expect(screen.getByText('remove').closest('.diff-line')).toHaveClass('diff-line-removed');
+    expect(screen.getByText('add').closest('.diff-line')).toHaveClass('diff-line-added');
+    expect(screen.getAllByText('keep')).toHaveLength(2);
+  });
+
+  it('shows input line numbers and synchronizes the two Diff panes', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'first{enter}second');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'first{enter}changed');
+
+    expect(screen.getByLabelText('Left input line numbers').children).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole('region', { name: /Diff (left|right) pane/ })).toHaveLength(2));
+    const [leftDiff, rightDiff] = screen.getAllByRole('region', { name: /Diff (left|right) pane/ });
+    leftDiff.scrollTop = 42;
+    leftDiff.dispatchEvent(new Event('scroll'));
+    expect(rightDiff.scrollTop).toBe(42);
+  });
+
+  it('keeps whitespace changes visible in the Diff', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'a b');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'a  b');
+
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('a b'));
+    expect(screen.getByRole('region', { name: 'Comparison diff' }).textContent).toContain('a  b');
+  });
+
+  it('shows moved lines as removals and additions', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'alpha{enter}move me{enter}omega');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'alpha{enter}omega{enter}move me');
+
+    await waitFor(() => expect(screen.getAllByText('move me').map((line) => line.closest('.diff-line')?.className)).toContain('diff-line diff-line-removed'));
+    expect(screen.getAllByText('move me').map((line) => line.closest('.diff-line')?.className)).toContain('diff-line diff-line-added');
+  });
+
+  it('lets each Input use its own Format for syntax coloring without changing the Diff', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const leftFormat = screen.getByRole('combobox', { name: 'Left format' });
+    const rightFormat = screen.getByRole('combobox', { name: 'Right format' });
+    expect(leftFormat).toHaveValue('plaintext');
+    expect(rightFormat).toHaveValue('plaintext');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Plain text',
+      'JSON',
+      'YAML',
+      'Markdown',
+      'JavaScript/TypeScript',
+      'Rust',
+      'Python',
+      'Go',
+      'Java',
+      'C',
+      'C++',
+      'SQL',
+      'HTML',
+      'CSS',
+      'Plain text',
+      'JSON',
+      'YAML',
+      'Markdown',
+      'JavaScript/TypeScript',
+      'Rust',
+      'Python',
+      'Go',
+      'Java',
+      'C',
+      'C++',
+      'SQL',
+      'HTML',
+      'CSS',
+    ]);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), {
+      target: { value: '{"name":"Ada"}' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Right input' }), {
+      target: { value: '{"name":"Grace"}' },
+    });
+    await user.selectOptions(leftFormat, 'json');
+    await user.selectOptions(rightFormat, 'yaml');
+
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Ada'));
+
+    expect(leftFormat).toHaveValue('json');
+    expect(rightFormat).toHaveValue('yaml');
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Ada');
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Grace');
+    expect(screen.getByLabelText('Left input syntax')).toContainHTML('class="hljs');
+  });
+
+  it('keeps invalid JSON comparable and uses plain text coloring', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), {
+      target: { value: '{"name":}' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Right input' }), {
+      target: { value: '{"name":"Ada"}' },
+    });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Left format' }), 'json');
+
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Ada'));
+
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('{"name":}');
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('Ada');
+    expect(screen.getByText('Invalid JSON; showing plain text.')).toBeVisible();
+    expect(screen.getByLabelText('Left input syntax')).not.toContainHTML('class="hljs');
+  });
+
   it('waits briefly after typing stops before refreshing the Diff', () => {
     vi.useFakeTimers();
     render(<App />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), {
-      target: { value: 'before' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Right input' }), {
-      target: { value: 'after' },
-    });
-
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), { target: { value: 'before' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Right input' }), { target: { value: 'after' } });
     expect(screen.getByText('Paste or type text in both panes to compare.')).toBeVisible();
 
     act(() => vi.advanceTimersByTime(299));
     expect(screen.getByText('Paste or type text in both panes to compare.')).toBeVisible();
-
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('before');
     expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('after');

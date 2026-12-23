@@ -1,0 +1,53 @@
+name: Desktop build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            xvfb \
+            wget
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run tauri -- build --no-bundle
+      - name: Launch desktop app
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke:desktop
+      - name: Launch desktop app
+        if: runner.os != 'Linux'
+        run: npm run smoke:desktop

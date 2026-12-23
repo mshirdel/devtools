@@ -17,7 +17,8 @@ body {
 }
 
 button,
-textarea {
+textarea,
+select {
   font: inherit;
 }
 
@@ -30,10 +31,15 @@ textarea {
 }
 
 .input-line-numbers {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34px;
+  padding-top: 10px;
   display: flex;
-  flex: 0 0 34px;
   flex-direction: column;
-  padding: 8px 8px 8px 0;
   overflow: hidden;
   color: #97a1b0;
   background: #f5f7fa;
@@ -44,7 +50,7 @@ textarea {
 
 .input-editor textarea {
   min-width: 0;
-  padding: 8px 10px;
+  padding: 10px 10px 10px 44px;
   overflow: auto;
 }
 
@@ -147,12 +153,47 @@ h1 {
   padding: 15px 16px 16px;
 }
 
+.input-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .panel-heading {
   display: block;
-  margin-bottom: 12px;
+  margin: 0;
   color: #313a49;
   font-size: 13px;
   font-weight: 700;
+}
+
+.format-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #69768a;
+  font-size: 11px;
+}
+
+.format-control select {
+  max-width: 190px;
+  min-width: 112px;
+  padding: 5px 25px 5px 8px;
+  border: 1px solid #dfe4eb;
+  border-radius: 6px;
+  color: #313a49;
+  background: #fff;
+  font-size: 12px;
+}
+
+.input-editor {
+  position: relative;
+  min-height: 212px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fbfcfe;
 }
 
 textarea {
@@ -162,7 +203,12 @@ textarea {
   resize: vertical;
   border: 0;
   outline: 0;
-  color: #202630;
+  position: relative;
+  z-index: 1;
+  padding: 10px;
+  color: transparent;
+  caret-color: #202630;
+  -webkit-text-fill-color: transparent;
   background: transparent;
   font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-size: 13px;
@@ -172,6 +218,70 @@ textarea {
 
 textarea::placeholder {
   color: #9aa4b2;
+  -webkit-text-fill-color: #9aa4b2;
+}
+
+.syntax-preview {
+  position: absolute;
+  inset: 0 0 0 34px;
+  min-height: 212px;
+  margin: 0;
+  padding: 10px;
+  overflow: hidden;
+  color: #202630;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 2;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.syntax-preview code {
+  font: inherit;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-name {
+  color: #9d43a8;
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-attribute {
+  color: #16804a;
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: #ad5b13;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #7a8798;
+  font-style: italic;
+}
+
+.hljs-title,
+.hljs-function,
+.hljs-built_in {
+  color: #1d5eaa;
+}
+
+.format-fallback {
+  margin: 7px 0 0;
+  color: #805d14;
+  font-size: 11px;
+}
+
+.syntax-preview .hljs {
+  display: block;
+  min-width: max-content;
 }
 
 .diff-panel {

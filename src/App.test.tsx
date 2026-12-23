@@ -56,8 +56,7 @@ describe('Comparison', () => {
 
     await waitFor(() => expect(screen.getAllByText('−').length).toBeGreaterThan(0));
     expect(screen.getAllByText('+').length).toBeGreaterThan(0);
-    expect(screen.getByText('blue')).toHaveClass('diff-character-change');
-    expect(screen.getByText('green')).toHaveClass('diff-character-change');
+    expect(screen.getAllByRole('mark').length).toBeGreaterThan(0);
     expect(screen.getByText('remove').closest('.diff-line')).toHaveClass('diff-line-removed');
     expect(screen.getByText('add').closest('.diff-line')).toHaveClass('diff-line-added');
     expect(screen.getAllByText('keep')).toHaveLength(2);
@@ -76,6 +75,17 @@ describe('Comparison', () => {
     leftDiff.scrollTop = 42;
     leftDiff.dispatchEvent(new Event('scroll'));
     expect(rightDiff.scrollTop).toBe(42);
+  });
+
+  it('keeps input line numbers aligned when an Input scrolls vertically', () => {
+    render(<App />);
+
+    const input = screen.getByRole('textbox', { name: 'Left input' });
+    const lineNumbers = screen.getByLabelText('Left input line numbers');
+    input.scrollTop = 42;
+    fireEvent.scroll(input);
+
+    expect(lineNumbers.scrollTop).toBe(42);
   });
 
   it('keeps whitespace changes visible in the Diff', async () => {
@@ -215,6 +225,33 @@ describe('Comparison', () => {
     expect(rightFormat).toHaveValue('json');
     expect(screen.getByRole('textbox', { name: 'Left input' })).toHaveValue('{"name":"Grace"}');
     expect(screen.getByRole('textbox', { name: 'Right input' })).toHaveValue('{"name":"Ada"}');
+  });
+
+  it('syntax-colors HTML with its selected Format', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Left input' }), {
+      target: { value: '<h1>Title</h1>' },
+    });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Left format' }), 'html');
+
+    const syntax = screen.getByLabelText('Left input syntax');
+    expect(syntax.querySelector('.hljs-tag')).not.toBeNull();
+    expect(screen.queryByText('Invalid HTML; showing plain text.')).not.toBeInTheDocument();
+  });
+
+  it('marks only changed characters within a changed line', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'cat');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'car');
+
+    await waitFor(() => expect(screen.getByText('t')).toHaveClass('diff-character-change'));
+    expect(screen.getByText('r')).toHaveClass('diff-character-change');
+    expect(screen.getAllByText('ca')).toHaveLength(2);
+    expect(screen.getAllByText('ca').every((part) => !part.classList.contains('diff-character-change'))).toBe(true);
   });
 
   it('keeps invalid JSON comparable and uses plain text coloring', async () => {

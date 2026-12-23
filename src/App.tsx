@@ -1,5 +1,149 @@
 import { diffLines, diffWordsWithSpace } from 'diff';
 import { useMemo, useRef, useState } from 'react';
+import hljs from 'highlight.js/lib/core';
+import c from 'highlight.js/lib/languages/c';
+import cpp from 'highlight.js/lib/languages/cpp';
+import css from 'highlight.js/lib/languages/css';
+import go from 'highlight.js/lib/languages/go';
+import java from 'highlight.js/lib/languages/java';
+import javascript from 'highlight.js/lib/languages/javascript';
+import json from 'highlight.js/lib/languages/json';
+import markdown from 'highlight.js/lib/languages/markdown';
+import python from 'highlight.js/lib/languages/python';
+import rust from 'highlight.js/lib/languages/rust';
+import sql from 'highlight.js/lib/languages/sql';
+import typescript from 'highlight.js/lib/languages/typescript';
+import xml from 'highlight.js/lib/languages/xml';
+import yaml from 'highlight.js/lib/languages/yaml';
+
+const formats = [
+  { value: 'plaintext', label: 'Plain text' },
+  { value: 'json', label: 'JSON' },
+  { value: 'yaml', label: 'YAML' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'javascript', label: 'JavaScript/TypeScript' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'python', label: 'Python' },
+  { value: 'go', label: 'Go' },
+  { value: 'java', label: 'Java' },
+  { value: 'c', label: 'C' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'html', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
+] as const;
+
+type Format = (typeof formats)[number]['value'];
+
+for (const [name, grammar] of Object.entries({
+  c,
+  cpp,
+  css,
+  go,
+  java,
+  javascript,
+  json,
+  markdown,
+  python,
+  rust,
+  sql,
+  typescript,
+  xml,
+  yaml,
+})) {
+  hljs.registerLanguage(name, grammar);
+}
+
+function InputPane({
+  side,
+  value,
+  onChange,
+  format,
+  onFormatChange,
+}: {
+  side: 'Left' | 'Right';
+  value: string;
+  onChange: (value: string) => void;
+  format: Format;
+  onFormatChange: (format: Format) => void;
+}) {
+  const previewRef = useRef<HTMLPreElement>(null);
+  const result = useMemo(() => {
+    if (format === 'plaintext' || value.length === 0) {
+      return { html: undefined, invalid: false };
+    }
+
+    try {
+      if (format === 'json') {
+        JSON.parse(value);
+      }
+      const highlighted = hljs.highlight(value, { language: format, ignoreIllegals: false });
+      return { html: highlighted.illegal ? undefined : highlighted.value, invalid: highlighted.illegal };
+    } catch {
+      return { html: undefined, invalid: true };
+    }
+  }, [format, value]);
+
+  return (
+    <div className="input-panel">
+      <div className="input-panel-heading">
+        <label className="panel-heading" htmlFor={`${side.toLowerCase()}-input`}>
+          {side} input
+        </label>
+        <div className="format-control">
+          <label htmlFor={`${side.toLowerCase()}-format`}>Format</label>
+          <select
+            aria-label={`${side} format`}
+            id={`${side.toLowerCase()}-format`}
+            onChange={(event) => onFormatChange(event.target.value as Format)}
+            value={format}
+          >
+            {formats.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="input-editor">
+        <div aria-label={`${side} input line numbers`} className="input-line-numbers">
+          {value.split('\n').map((_, index) => <span key={index}>{index + 1}</span>)}
+        </div>
+        <pre ref={previewRef} aria-label={`${side} input syntax`} className="syntax-preview">
+          {result.html === undefined ? (
+            value
+          ) : (
+            <code className="hljs" dangerouslySetInnerHTML={{ __html: result.html }} />
+          )}
+        </pre>
+        <textarea
+          id={`${side.toLowerCase()}-input`}
+          aria-label={`${side} input`}
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          onChange={(event) => onChange(event.target.value)}
+          onScroll={(event) => {
+            if (previewRef.current) {
+              previewRef.current.scrollTop = event.currentTarget.scrollTop;
+              previewRef.current.scrollLeft = event.currentTarget.scrollLeft;
+            }
+          }}
+          placeholder="Paste or type text here…"
+          spellCheck={false}
+          value={value}
+          wrap="off"
+        />
+      </div>
+      {result.invalid && (
+        <p className="format-fallback" role="status">
+          Invalid {formats.find((item) => item.value === format)?.label}; showing plain text.
+        </p>
+      )}
+    </div>
+  );
+}
 
 type LineChange = 'same' | 'added' | 'removed' | 'changed';
 type DiffRow = { left: string; right: string; change: LineChange };
@@ -78,6 +222,8 @@ function ChangedText({ left, right, side }: { left: string; right: string; side:
 function App() {
   const [leftInput, setLeftInput] = useState('');
   const [rightInput, setRightInput] = useState('');
+  const [leftFormat, setLeftFormat] = useState<Format>('plaintext');
+  const [rightFormat, setRightFormat] = useState<Format>('plaintext');
   const rows = useMemo(() => rowsForDiff(leftInput, rightInput), [leftInput, rightInput]);
   const lineEndingsDiffer = lineEndingSignature(leftInput) !== lineEndingSignature(rightInput);
   const leftDiffRef = useRef<HTMLDivElement>(null);
@@ -99,20 +245,20 @@ function App() {
       </header>
 
       <section className="input-grid" aria-label="Comparison inputs">
-        <label className="input-panel">
-          <span className="panel-heading">Left input</span>
-          <div className="input-editor">
-            <div aria-label="Left input line numbers" className="input-line-numbers">{leftInput.split('\n').map((_, index) => <span key={index}>{index + 1}</span>)}</div>
-            <textarea aria-label="Left input" autoCapitalize="off" autoComplete="off" autoCorrect="off" onChange={(event) => setLeftInput(event.target.value)} placeholder="Paste or type text here…" spellCheck={false} value={leftInput} />
-          </div>
-        </label>
-        <label className="input-panel">
-          <span className="panel-heading">Right input</span>
-          <div className="input-editor">
-            <div aria-label="Right input line numbers" className="input-line-numbers">{rightInput.split('\n').map((_, index) => <span key={index}>{index + 1}</span>)}</div>
-            <textarea aria-label="Right input" autoCapitalize="off" autoComplete="off" autoCorrect="off" onChange={(event) => setRightInput(event.target.value)} placeholder="Paste or type text here…" spellCheck={false} value={rightInput} />
-          </div>
-        </label>
+        <InputPane
+          side="Left"
+          value={leftInput}
+          onChange={setLeftInput}
+          format={leftFormat}
+          onFormatChange={setLeftFormat}
+        />
+        <InputPane
+          side="Right"
+          value={rightInput}
+          onChange={setRightInput}
+          format={rightFormat}
+          onFormatChange={setRightFormat}
+        />
       </section>
 
       <section className="diff-panel" aria-label="Comparison diff">

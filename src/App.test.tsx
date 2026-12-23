@@ -44,4 +44,56 @@ describe('Comparison', () => {
       'Line endings differ: Left has none; Right has line 1 LF.',
     );
   });
+
+  it('marks added and removed lines and precise character edits', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'keep{enter}color=blue{enter}remove');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'keep{enter}color=green{enter}add');
+
+    expect(screen.getAllByText('−').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('+').length).toBeGreaterThan(0);
+    expect(screen.getByText('blue')).toHaveClass('diff-character-change');
+    expect(screen.getByText('green')).toHaveClass('diff-character-change');
+    expect(screen.getByText('remove').closest('.diff-line')).toHaveClass('diff-line-removed');
+    expect(screen.getByText('add').closest('.diff-line')).toHaveClass('diff-line-added');
+    expect(screen.getAllByText('keep')).toHaveLength(2);
+  });
+
+  it('shows input line numbers and synchronizes the two Diff panes', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'first{enter}second');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'first{enter}changed');
+
+    expect(screen.getByLabelText('Left input line numbers').children).toHaveLength(2);
+    const [leftDiff, rightDiff] = screen.getAllByRole('region', { name: /Diff (left|right) pane/ });
+    leftDiff.scrollTop = 42;
+    leftDiff.dispatchEvent(new Event('scroll'));
+    expect(rightDiff.scrollTop).toBe(42);
+  });
+
+  it('keeps whitespace changes visible in the Diff', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'a b');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'a  b');
+
+    expect(screen.getByRole('region', { name: 'Comparison diff' })).toHaveTextContent('a b');
+    expect(screen.getByRole('region', { name: 'Comparison diff' }).textContent).toContain('a  b');
+  });
+
+  it('shows moved lines as removals and additions', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Left input' }), 'alpha{enter}move me{enter}omega');
+    await user.type(screen.getByRole('textbox', { name: 'Right input' }), 'alpha{enter}omega{enter}move me');
+
+    expect(screen.getAllByText('move me').map((line) => line.closest('.diff-line')?.className)).toContain('diff-line diff-line-removed');
+    expect(screen.getAllByText('move me').map((line) => line.closest('.diff-line')?.className)).toContain('diff-line diff-line-added');
+  });
 });
